@@ -2188,8 +2188,14 @@ class BaseSDTrainProcess(BaseTrainProcess):
         
         # esure params require grad
         self.ensure_params_requires_grad(force=True)
+        optimizer_params = self.train_config.optimizer_params
+        is_accumulating = self.train_config.gradient_accumulation > 1 or self.train_config.gradient_accumulation_steps != 1
+        if optimizer_type == 'automagic5' and is_accumulating:
+            # fused updates on every backward, so nothing would accumulate
+            optimizer_params = {**(optimizer_params or {}), 'fused': False}
+            print_acc("\nAutomagic5: gradient accumulation is on, so fused is forced off. Fused updates the weights on every backward, so nothing would accumulate.\n")
         optimizer = get_optimizer(self.params, optimizer_type, learning_rate=self.train_config.lr,
-                                  optimizer_params=self.train_config.optimizer_params)
+                                  optimizer_params=optimizer_params)
         self.optimizer = optimizer
         if hasattr(optimizer, 'set_param_names'):
             optimizer.set_param_names(self.get_param_names())
